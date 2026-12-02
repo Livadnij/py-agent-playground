@@ -10,6 +10,7 @@ from src.tools.builder import tools_builder
 from src.llm.client import LLMClient
 from src.tools.runner import tool_runner
 from src.tools.context import ToolContext
+from playwright.async_api import Browser
 
 ROLE_LIMITS = {
     name: asyncio.Semaphore(data["max_instances"]) for name, data in ROLES.items()
@@ -18,8 +19,10 @@ ROLE_LIMITS = {
 
 async def client_factory(
     role: str,
-    http_client: AsyncClient,
+    llm_client: AsyncClient,
     settings: Settings,
+    global_client: AsyncClient,
+    browser: Browser
 ):
     role_data = ROLES[role]
     system_prompt = role_data["system_prompt"]
@@ -32,7 +35,7 @@ async def client_factory(
             return f"Role '{target_role}' is not allowed. Allowed roles are {role_data['allowed_delegates']}"
         try:
             async with ROLE_LIMITS[target_role]:
-                child = await client_factory(target_role, http_client, settings)
+                child = await client_factory(target_role, llm_client, settings, global_client, browser)
                 result = await child.chat(task)
             if not result.text:
                 return f"Sub-agent '{target_role}' after performing '{task}' task returned empty message."
@@ -46,9 +49,9 @@ async def client_factory(
         name: ROLES[name]["description"] for name in role_data["allowed_delegates"]
     }
 
-    ctx = ToolContext(role, delegates, spawn)
+    ctx = ToolContext(role, delegates, spawn, global_client, browser)
     runner = partial(tool_runner, ctx)
 
     return await LLMClient.create(
-        http_client, model, system_prompt, settings, tools, runner
+        llm_client, model, system_prompt, settings, tools, runner
     )

@@ -19,6 +19,10 @@ class Settings(BaseSettings):
 
     LLM_MAX_FILE_SIZE: int = 8192
 
+    SEARXNG_URL: str
+
     PRODUCTION: bool
+
+    BROWSER_HEADLESS: bool = True
   
 settings = Settings()	  

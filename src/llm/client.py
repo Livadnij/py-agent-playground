@@ -25,7 +25,7 @@ class ChatResult:
 class LLMClient:
     def __init__(
         self,
-        client: httpx.AsyncClient,
+        llm_client: httpx.AsyncClient,
         model_key: str,
         system_prompt: str,
         settings: Settings,
@@ -35,7 +35,7 @@ class LLMClient:
         ) = None,
         
     ):
-        self.client = client
+        self.llm_client = llm_client
         self.model: Optional[LLMModel] = None
         self.model_key = model_key
         self.system_prompt = system_prompt
@@ -46,7 +46,7 @@ class LLMClient:
         self.settings = settings
 
     async def _load_model_info(self):
-        response = await get(self.client, "/api/v1/models")
+        response = await get(self.llm_client, "/api/v1/models")
         model_info: List[dict] = []
         for model_raw in response["models"]:
             if model_raw["key"] == self.model_key:
@@ -76,7 +76,7 @@ class LLMClient:
             history_first_half, summary_prompt, self.summary
         )
 
-        response = await summarize(self.client, self.model_key, messages, self.settings)
+        response = await summarize(self.llm_client, self.model_key, messages, self.settings)
         res_message = response.choices[0].message.content
 
         if res_message and response.choices[0].finish_reason != "length":
@@ -98,7 +98,7 @@ class LLMClient:
         temp_messages = []
 
         response_raw = await run_tool_loop(
-            self.client,
+            self.llm_client,
             self.settings,
             self.model_key,
             temp_messages,
@@ -138,8 +138,8 @@ class LLMClient:
 
     @classmethod
     async def create(
-        cls, client, model_key, system_prompt, settings, tools, tool_runner
+        cls, llm_client, model_key, system_prompt, settings, tools, tool_runner
     ):
-        self = cls(client, model_key, system_prompt, settings, tools, tool_runner)
+        self = cls(llm_client, model_key, system_prompt, settings, tools, tool_runner)
         await self._load_model_info()
         return self

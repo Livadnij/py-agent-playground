@@ -9,7 +9,7 @@ from src.config import Settings
 
 
 async def run_tool_loop(
-    http_client: AsyncClient,
+    llm_client: AsyncClient,
     settings: Settings,
     model_key: str,
     temp_messages: list[dict[str, Any]],
@@ -37,7 +37,7 @@ async def run_tool_loop(
         if tools:
             body["tools"] = tools
 
-        response_raw = await post(http_client, "/v1/chat/completions", body)
+        response_raw = await post(llm_client, "/v1/chat/completions", body)
         res_message = response_raw["choices"][0]["message"].get("content")
         tool_calls = response_raw["choices"][0]["message"].get("tool_calls")
 
