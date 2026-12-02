@@ -24,5 +24,10 @@ class Settings(BaseSettings):
     PRODUCTION: bool
 
     BROWSER_HEADLESS: bool = True
+
+    TRACE_LOG_ENABLED: bool = True
+    TRACE_LOG_PATH: str = "traces"
+    TRACE_MAX_FIELD_CHARS: int = 20000
+
   
 settings = Settings()	  

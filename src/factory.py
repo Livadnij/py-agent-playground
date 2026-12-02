@@ -10,6 +10,7 @@ from src.tools.builder import tools_builder
 from src.llm.client import LLMClient
 from src.tools.runner import tool_runner
 from src.tools.context import ToolContext
+from src.tracing import Tracer
 from playwright.async_api import Browser
 
 ROLE_LIMITS = {
@@ -22,8 +23,10 @@ async def client_factory(
     llm_client: AsyncClient,
     settings: Settings,
     global_client: AsyncClient,
-    browser: Browser
+    browser: Browser,
+    tracer: Tracer,
 ):
+    run_tracer = tracer.child(role)
     role_data = ROLES[role]
     system_prompt = role_data["system_prompt"]
     tools = tools_builder(role_data["tools"])
@@ -35,7 +38,9 @@ async def client_factory(
             return f"Role '{target_role}' is not allowed. Allowed roles are {role_data['allowed_delegates']}"
         try:
             async with ROLE_LIMITS[target_role]:
-                child = await client_factory(target_role, llm_client, settings, global_client, browser)
+                child = await client_factory(
+                    target_role, llm_client, settings, global_client, browser, run_tracer
+                )
                 result = await child.chat(task)
             if not result.text:
                 return f"Sub-agent '{target_role}' after performing '{task}' task returned empty message."
@@ -53,5 +58,5 @@ async def client_factory(
     runner = partial(tool_runner, ctx)
 
     return await LLMClient.create(
-        llm_client, model, system_prompt, settings, tools, runner
+        llm_client, model, system_prompt, settings, run_tracer, tools, runner
     )

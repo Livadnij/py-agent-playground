@@ -13,6 +13,7 @@ from src.llm.prompts import summary_prompt
 from src.utils import paint
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from src.tracing import Tracer
 
 
 @dataclass
@@ -29,11 +30,11 @@ class LLMClient:
         model_key: str,
         system_prompt: str,
         settings: Settings,
+        tracer: Tracer,
         tools: list[dict[str, Any]] | None = None,
         tool_runner: (
             Callable[[list[dict[str, Any]], str, str], Awaitable[str]] | None
         ) = None,
-        
     ):
         self.llm_client = llm_client
         self.model: Optional[LLMModel] = None
@@ -44,6 +45,7 @@ class LLMClient:
         self.tools = tools
         self.tool_runner = tool_runner
         self.settings = settings
+        self.tracer = tracer
 
     async def _load_model_info(self):
         response = await get(self.llm_client, "/api/v1/models")
@@ -97,16 +99,23 @@ class LLMClient:
 
         temp_messages = []
 
-        response_raw = await run_tool_loop(
-            self.llm_client,
-            self.settings,
-            self.model_key,
-            temp_messages,
-            message,
-            messages,
-            self.tools,
-            self.tool_runner,
-        )
+        self.tracer.emit("chat_start", message=message, system_prompt=full_system_prompt)
+
+        try:
+            response_raw = await run_tool_loop(
+                self.llm_client,
+                self.settings,
+                self.model_key,
+                temp_messages,
+                message,
+                messages,
+                self.tracer,
+                self.tools,
+                self.tool_runner,
+            )
+        except Exception as e:
+            self.tracer.emit("chat_error", error=f"{type(e).__name__}: {e}")
+            raise
 
         self.history.extend(temp_messages)
 
@@ -132,14 +141,21 @@ class LLMClient:
                     f"Compaction failed, history was left unchanged.\nerror: {e}"
                 )
 
+        self.tracer.emit(
+            "chat_end",
+            text=res_message,
+            tokens_used=usage.tokens_used,
+            usage_percent=usage.usage_percent,
+        )
+
         return ChatResult(
             res_message, usage.tokens_used, usage.usage_percent
         )
 
     @classmethod
     async def create(
-        cls, llm_client, model_key, system_prompt, settings, tools, tool_runner
+        cls, llm_client, model_key, system_prompt, settings, tracer, tools, tool_runner
     ):
-        self = cls(llm_client, model_key, system_prompt, settings, tools, tool_runner)
+        self = cls(llm_client, model_key, system_prompt, settings, tracer, tools, tool_runner)
         await self._load_model_info()
         return self

@@ -10,3 +10,6 @@ wheels/
 .venv
 
 .env
+
+/traces
+trace_view.py
