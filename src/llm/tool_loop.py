@@ -14,6 +14,7 @@ async def run_tool_loop(
     llm_client: AsyncClient,
     settings: Settings,
     model_key: str,
+    temperature: float,
     temp_messages: list[dict[str, Any]],
     message: str,
     messages: list[dict[str, Any]],
@@ -34,8 +35,8 @@ async def run_tool_loop(
         request_messages = [*messages, *temp_messages]
         body = {
             "model": model_key,
-            "messages": [*messages, *temp_messages],
-            "temperature": settings.LLM_COMPLETION_TEMPERATURE,
+            "messages": request_messages,
+            "temperature": temperature
         }
 
         if tools:

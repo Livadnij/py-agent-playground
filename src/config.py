@@ -12,12 +12,12 @@ class Settings(BaseSettings):
     LLM_SUMMARY_MAX_TOKENS: int = 2000
     LLM_SUMMARY_TEMPERATURE: float = 0.2
 
-    LLM_COMPLETION_TEMPERATURE: float = 0.7
-
     LLM_MAX_TOOL_ROUNDS: int = 10
     LLM_MAX_IDENTICAL_CALLS: int = 3
 
     LLM_MAX_FILE_SIZE: int = 8192
+
+    LLM_EVALUATION_ROUNDS: int = 5
 
     SEARXNG_URL: str
 

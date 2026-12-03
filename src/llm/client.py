@@ -21,6 +21,7 @@ class ChatResult:
     text: str
     tokens_used: int
     usage_percent: float
+    tool_outputs: list[str]
 
 
 class LLMClient:
@@ -28,6 +29,7 @@ class LLMClient:
         self,
         llm_client: httpx.AsyncClient,
         model_key: str,
+        temperature: float,
         system_prompt: str,
         settings: Settings,
         tracer: Tracer,
@@ -39,6 +41,7 @@ class LLMClient:
         self.llm_client = llm_client
         self.model: Optional[LLMModel] = None
         self.model_key = model_key
+        self.temperature = temperature
         self.system_prompt = system_prompt
         self.summary: Optional[str] = None
         self.history: List[dict[str, str]] = []
@@ -106,6 +109,7 @@ class LLMClient:
                 self.llm_client,
                 self.settings,
                 self.model_key,
+                self.temperature,
                 temp_messages,
                 message,
                 messages,
@@ -148,14 +152,36 @@ class LLMClient:
             usage_percent=usage.usage_percent,
         )
 
+        tool_outputs = []
+        for m in temp_messages:
+            if m["role"] == "tool":
+                tool_outputs.append(m["content"])
+
         return ChatResult(
-            res_message, usage.tokens_used, usage.usage_percent
+            res_message, usage.tokens_used, usage.usage_percent, tool_outputs
         )
 
     @classmethod
     async def create(
-        cls, llm_client, model_key, system_prompt, settings, tracer, tools, tool_runner
+        cls,
+        llm_client,
+        model_key,
+        temperature,
+        system_prompt,
+        settings,
+        tracer,
+        tools,
+        tool_runner,
     ):
-        self = cls(llm_client, model_key, system_prompt, settings, tracer, tools, tool_runner)
+        self = cls(
+            llm_client,
+            model_key,
+            temperature,
+            system_prompt,
+            settings,
+            tracer,
+            tools,
+            tool_runner,
+        )
         await self._load_model_info()
         return self

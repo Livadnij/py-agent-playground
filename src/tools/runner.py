@@ -21,7 +21,7 @@ async def tool_runner(ctx, allowed_tools: list[dict[str, Any]], tool_name: str, 
         else:
             return f"Tool with name '{tool_name}' does not exist"
     except json.JSONDecodeError:
-        return "Error happend while processing json."
+        return "Error happened while processing json."
     except TypeError:
         return "Missing or unexpected argument was provided."
     except Exception as e:
